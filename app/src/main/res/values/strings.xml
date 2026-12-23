@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Downloader Free Local</string>
+    <string name="nav_home">Beranda</string>
+    <string name="nav_downloads">Hasil Unduhan</string>
+    <string name="hint_urls">Tempel 1 link atau banyak link (1 baris per link)\nInstagram, Facebook, TikTok…</string>
+    <string name="hint_cookies">Tempel isi file cookies.txt (format Netscape) di sini…</string>
+</resources>
