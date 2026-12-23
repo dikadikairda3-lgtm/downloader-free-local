@@ -12,10 +12,17 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.downloaderfree.local.data.DownloadStateHolder
 import com.downloaderfree.local.databinding.ActivityMainBinding
 import com.downloaderfree.local.ui.DownloadsFragment
 import com.downloaderfree.local.ui.HomeFragment
+import com.downloaderfree.local.util.MediaStoreHelper
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : AppCompatActivity() {
 
@@ -25,7 +32,7 @@ class MainActivity : AppCompatActivity() {
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
-    ) { }
+    ) { refreshDownloadBadge() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -74,8 +81,39 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                DownloadStateHolder.mediaVersion.collect {
+                    refreshDownloadBadge()
+                }
+            }
+        }
+
         requestNeededPermissions()
         handleShareIntent(intent)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshDownloadBadge()
+    }
+
+    fun refreshDownloadBadge() {
+        val ctx = applicationContext
+        lifecycleScope.launch {
+            val total = withContext(Dispatchers.IO) {
+                MediaStoreHelper.querySavedMedia(ctx, null).size
+            }
+            val badge = binding.bottomNav.getOrCreateBadge(R.id.nav_downloads)
+            if (total > 0) {
+                badge.isVisible = true
+                badge.number = total
+                badge.backgroundColor = ContextCompat.getColor(this@MainActivity, R.color.colorBadge)
+                badge.badgeTextColor = ContextCompat.getColor(this@MainActivity, R.color.colorBadgeText)
+            } else {
+                badge.isVisible = false
+            }
+        }
     }
 
     private fun applyEdgeToEdgeInsets() {
