@@ -6,7 +6,6 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
@@ -15,7 +14,6 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.SimpleItemAnimator
 import com.downloaderfree.local.BuildConfig
-import com.downloaderfree.local.DownloaderApp
 import com.downloaderfree.local.R
 import com.downloaderfree.local.data.AppPrefs
 import com.downloaderfree.local.data.DownloadStateHolder
@@ -24,10 +22,7 @@ import com.downloaderfree.local.data.QueueStatus
 import com.downloaderfree.local.databinding.FragmentHomeBinding
 import com.downloaderfree.local.service.DownloadService
 import com.downloaderfree.local.util.UrlHelper
-import com.yausername.youtubedl_android.YoutubeDL
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 class HomeFragment : Fragment() {
 
@@ -37,26 +32,6 @@ class HomeFragment : Fragment() {
     private val queueAdapter = QueueAdapter()
     private var showAllQueue = false
     private var latestQueue: List<QueueItem> = emptyList()
-
-    private val cookieFilePicker = registerForActivityResult(
-        ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri == null) return@registerForActivityResult
-        runCatching {
-            requireContext().contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-        }.onSuccess { text ->
-            if (text.isNullOrBlank()) {
-                DownloadStateHolder.showMessage("File cookies kosong atau gagal dibaca.", isError = true)
-            } else {
-                saveCookiesText(text)
-            }
-        }.onFailure { err ->
-            DownloadStateHolder.showMessage(
-                "Gagal membaca file cookies: ${err.message ?: "error"}",
-                isError = true
-            )
-        }
-    }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -77,7 +52,6 @@ class HomeFragment : Fragment() {
         (binding.rvQueue.itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
 
         setupThemeToggle()
-        setupCookiesSection()
         setupButtons()
         observeState()
     }
@@ -99,42 +73,6 @@ class HomeFragment : Fragment() {
             if (mode != AppPrefs.getThemeMode(requireContext())) {
                 AppPrefs.setThemeMode(requireContext(), mode)
             }
-        }
-    }
-
-    private fun setupCookiesSection() {
-        updateCookieStatusLabel()
-        binding.btnImportCookies.setOnClickListener {
-            cookieFilePicker.launch(arrayOf("text/*", "application/octet-stream"))
-        }
-        binding.btnSaveCookies.setOnClickListener {
-            saveCookiesText(binding.etCookies.text?.toString().orEmpty())
-        }
-        binding.btnClearCookies.setOnClickListener {
-            AppPrefs.clearCookies(requireContext())
-            binding.etCookies.setText("")
-            updateCookieStatusLabel()
-            DownloadStateHolder.showMessage("Cookies tersimpan telah dihapus.", isError = false)
-        }
-    }
-
-    private fun saveCookiesText(raw: String) {
-        AppPrefs.saveNetscapeCookies(requireContext(), raw)
-            .onSuccess { rows ->
-                updateCookieStatusLabel()
-                DownloadStateHolder.showMessage("Berhasil menyimpan $rows baris cookies Netscape.", isError = false)
-            }
-            .onFailure { err ->
-                DownloadStateHolder.showMessage(err.message ?: "Cookies tidak valid.", isError = true)
-            }
-    }
-
-    private fun updateCookieStatusLabel() {
-        val count = AppPrefs.getSavedCookieCount(requireContext())
-        binding.tvCookieStatus.text = if (count > 0) {
-            "Aktif: $count baris cookies tersimpan."
-        } else {
-            "Belum ada cookies tersimpan."
         }
     }
 
@@ -218,48 +156,6 @@ class HomeFragment : Fragment() {
             showAllQueue = false
             DownloadStateHolder.clearFinished()
         }
-
-        binding.btnUpdateYtDlp.setOnClickListener {
-            updateYtDlpInApp()
-        }
-    }
-
-    private fun updateYtDlpInApp() {
-        binding.btnUpdateYtDlp.isEnabled = false
-        binding.tvUpdateStatus.visibility = View.VISIBLE
-        binding.tvUpdateStatus.text = "Memeriksa & memperbarui yt-dlp…"
-        viewLifecycleOwner.lifecycleScope.launch {
-            val result = withContext(Dispatchers.IO) {
-                DownloaderApp.ensureEngineReady(requireContext().applicationContext).getOrElse {
-                    return@withContext Result.failure<String>(it)
-                }
-                runCatching {
-                    val status = YoutubeDL.getInstance().updateYoutubeDL(
-                        requireContext().applicationContext,
-                        YoutubeDL.UpdateChannel.STABLE
-                    )
-                    val ver = YoutubeDL.getInstance().version(requireContext().applicationContext).orEmpty()
-                    AppPrefs.setLastYtDlpVersion(requireContext().applicationContext, ver)
-                    DownloadStateHolder.setEngineStatus("Siap · yt-dlp $ver", ready = true, version = ver)
-                    when (status) {
-                        YoutubeDL.UpdateStatus.DONE -> "yt-dlp berhasil diperbarui ke $ver."
-                        YoutubeDL.UpdateStatus.ALREADY_UP_TO_DATE -> "yt-dlp sudah versi terbaru ($ver)."
-                        else -> "Status update: ${status?.name ?: "selesai"} ($ver)."
-                    }
-                }
-            }
-            if (_binding == null) return@launch
-            binding.btnUpdateYtDlp.isEnabled = true
-            result.onSuccess { msg ->
-                binding.tvUpdateStatus.setTextColor(ContextCompat.getColor(requireContext(), R.color.colorSuccessText))
-                binding.tvUpdateStatus.text = msg
-            }.onFailure { err ->
-                val msg = "Gagal update yt-dlp: ${err.message ?: "periksa koneksi internet"}"
-                binding.tvUpdateStatus.setTextColor(ContextCompat.getColor(requireContext(), R.color.colorErrorText))
-                binding.tvUpdateStatus.text = msg
-                DownloadStateHolder.showMessage(msg, isError = true)
-            }
-        }
     }
 
     private fun appendUrlsToInput(rawText: String) {
@@ -319,12 +215,6 @@ class HomeFragment : Fragment() {
                 launch {
                     DownloadStateHolder.state.collect { st ->
                         binding.tvEngineStatus.text = st.engineStatus
-                        val shownVer = st.ytDlpVersion.ifBlank { AppPrefs.getLastYtDlpVersion(requireContext()) }
-                        binding.tvYtDlpVersion.text = if (shownVer.isNotBlank()) {
-                            "Versi: $shownVer"
-                        } else {
-                            "Versi: belum diketahui"
-                        }
 
                         if (st.message != null) {
                             binding.boxMessage.visibility = View.VISIBLE
