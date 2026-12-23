@@ -38,6 +38,9 @@ class MediaAdapter(
             b.ivThumbnail.load(item.uri, imageLoader)
             b.ivPlayOverlay.visibility = if (item.isVideo) View.VISIBLE else View.GONE
 
+            b.ivThumbnail.setOnClickListener { onOpen(item) }
+            b.ivPlayOverlay.setOnClickListener { onOpen(item) }
+
             b.btnOpen.text = if (item.isVideo) "Putar" else "Lihat"
             b.btnOpen.setOnClickListener { onOpen(item) }
             b.btnShare.setOnClickListener { onShare(item) }
