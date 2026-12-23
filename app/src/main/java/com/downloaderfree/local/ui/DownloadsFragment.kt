@@ -125,13 +125,7 @@ class DownloadsFragment : Fragment() {
     }
 
     private fun openMedia(item: MediaItem) {
-        val intent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(item.uri, item.mimeType)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
-        runCatching { startActivity(intent) }.onFailure {
-            showInlineMessage("Tidak ada aplikasi pemutar/penampil untuk ${item.displayName}.", isError = true)
-        }
+        startActivity(MediaViewerActivity.createIntent(requireContext(), item))
     }
 
     private fun shareMedia(item: MediaItem) {
