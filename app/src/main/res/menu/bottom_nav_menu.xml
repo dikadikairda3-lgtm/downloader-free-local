@@ -6,6 +6,6 @@
         android:title="@string/nav_home" />
     <item
         android:id="@+id/nav_downloads"
-        android:icon="@drawable/ic_folder"
-        android:title="@string/nav_downloads" />
+        android:icon="@drawable/ic_download"
+        android:title="Unduhan" />
 </menu>
