@@ -43,7 +43,8 @@ data class MediaItem(
     val sizeBytes: Long,
     val dateAddedSec: Long,
     val mimeType: String,
-    val legacyFilePath: String? = null
+    val legacyFilePath: String? = null,
+    val durationMs: Long = 0L
 )
 
 data class UiMessage(
