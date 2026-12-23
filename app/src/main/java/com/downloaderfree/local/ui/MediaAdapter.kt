@@ -2,6 +2,7 @@ package com.downloaderfree.local.ui
 
 import android.net.Uri
 import android.view.LayoutInflater
+import android.view.View
 import android.view.ViewGroup
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
@@ -23,12 +24,19 @@ class MediaAdapter(
 
     inner class VH(private val b: ItemMediaBinding) : RecyclerView.ViewHolder(b.root) {
         fun bind(item: MediaItem) {
-            val typeLabel = if (item.isVideo) "Video" else "Foto"
-            b.tvMediaMeta.text = "${item.platform.displayName} · $typeLabel"
             b.tvMediaName.text = item.displayName
-            b.tvMediaSize.text = MediaStoreHelper.formatFileSize(item.sizeBytes)
+
+            val sizeText = MediaStoreHelper.formatFileSize(item.sizeBytes)
+            val tail = if (item.isVideo) {
+                val dur = MediaStoreHelper.formatDuration(item.durationMs)
+                if (dur.isNotEmpty()) dur else "Video"
+            } else {
+                "Foto"
+            }
+            b.tvMediaSubtitle.text = "${item.platform.shortPrefix} • $sizeText • $tail"
 
             b.ivThumbnail.load(item.uri, imageLoader)
+            b.ivPlayOverlay.visibility = if (item.isVideo) View.VISIBLE else View.GONE
 
             b.btnOpen.text = if (item.isVideo) "Putar" else "Lihat"
             b.btnOpen.setOnClickListener { onOpen(item) }
