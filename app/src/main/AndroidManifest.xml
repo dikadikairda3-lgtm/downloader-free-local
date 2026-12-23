@@ -48,6 +48,12 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".ui.MediaViewerActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
+            android:exported="false"
+            android:theme="@style/Theme.DownloaderFreeLocal" />
+
         <service
             android:name=".service.DownloadService"
             android:exported="false"
