@@ -19,6 +19,7 @@ import com.downloaderfree.local.DownloaderApp
 import com.downloaderfree.local.R
 import com.downloaderfree.local.data.AppPrefs
 import com.downloaderfree.local.data.DownloadStateHolder
+import com.downloaderfree.local.data.QueueItem
 import com.downloaderfree.local.data.QueueStatus
 import com.downloaderfree.local.databinding.FragmentHomeBinding
 import com.downloaderfree.local.service.DownloadService
@@ -34,6 +35,8 @@ class HomeFragment : Fragment() {
     private val binding get() = _binding!!
 
     private val queueAdapter = QueueAdapter()
+    private var showAllQueue = false
+    private var latestQueue: List<QueueItem> = emptyList()
 
     private val cookieFilePicker = registerForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -146,6 +149,13 @@ class HomeFragment : Fragment() {
             DownloadStateHolder.dismissMessage()
         }
 
+        binding.tvQueueTitle.setOnClickListener {
+            if (latestQueue.size > 1) {
+                showAllQueue = !showAllQueue
+                renderQueue(latestQueue)
+            }
+        }
+
         binding.btnPaste.setOnClickListener {
             val cb = requireContext().getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
             val text = cb?.primaryClip?.getItemAt(0)?.coerceToText(requireContext())?.toString().orEmpty()
@@ -174,6 +184,10 @@ class HomeFragment : Fragment() {
                 )
                 return@setOnClickListener
             }
+            if (!DownloadStateHolder.state.value.isRunning) {
+                DownloadStateHolder.clearFinished()
+                showAllQueue = false
+            }
             DownloadStateHolder.enqueueUrls(valid)
             binding.etUrls.setText("")
             val extra = if (unsupported.isNotEmpty()) {
@@ -194,6 +208,7 @@ class HomeFragment : Fragment() {
         }
 
         binding.btnClearFinished.setOnClickListener {
+            showAllQueue = false
             DownloadStateHolder.clearFinished()
         }
 
@@ -249,6 +264,48 @@ class HomeFragment : Fragment() {
         binding.etUrls.setSelection(merged.length)
     }
 
+    private fun renderQueue(queue: List<QueueItem>) {
+        latestQueue = queue
+        if (queue.size <= 1) showAllQueue = false
+
+        val doneCount = queue.count { it.status == QueueStatus.DONE }
+        val failCount = queue.count { it.status == QueueStatus.FAILED }
+        binding.tvQueueTitle.text = when {
+            queue.isEmpty() -> "Antrean Unduhan (0)"
+            queue.size == 1 -> "Status Unduhan (1)"
+            !showAllQueue -> {
+                val summary = if (failCount > 0) "$doneCount OK · $failCount gagal" else "$doneCount selesai"
+                "Antrean (${queue.size}) · $summary ▾"
+            }
+            else -> "Antrean (${queue.size}) ▴"
+        }
+
+        binding.tvQueueEmpty.visibility = if (queue.isEmpty()) View.VISIBLE else View.GONE
+        val hasFinished = queue.any {
+            it.status == QueueStatus.DONE ||
+                it.status == QueueStatus.FAILED ||
+                it.status == QueueStatus.SKIPPED ||
+                it.status == QueueStatus.CANCELED
+        }
+        binding.btnClearFinished.visibility = if (hasFinished) View.VISIBLE else View.GONE
+
+        val displayList = if (showAllQueue || queue.size <= 1) {
+            queue
+        } else {
+            val focused = queue.firstOrNull {
+                it.status == QueueStatus.DOWNLOADING ||
+                    it.status == QueueStatus.RETRYING ||
+                    it.status == QueueStatus.WAITING_DELAY
+            } ?: queue.firstOrNull {
+                it.status == QueueStatus.PENDING
+            } ?: queue.lastOrNull {
+                it.status == QueueStatus.FAILED
+            } ?: queue.lastOrNull()
+            listOfNotNull(focused)
+        }
+        queueAdapter.submitList(displayList)
+    }
+
     private fun observeState() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -267,7 +324,9 @@ class HomeFragment : Fragment() {
                             binding.tvMessage.text = st.message.text
                             val bgColor = if (st.message.isError) R.color.colorErrorBg else R.color.colorInfoBg
                             val txtColor = if (st.message.isError) R.color.colorErrorText else R.color.colorInfoText
-                            binding.boxMessage.background.setTint(ContextCompat.getColor(requireContext(), bgColor))
+                            binding.boxMessage.background?.mutate()?.setTint(
+                                ContextCompat.getColor(requireContext(), bgColor)
+                            )
                             binding.tvMessage.setTextColor(ContextCompat.getColor(requireContext(), txtColor))
                         } else {
                             binding.boxMessage.visibility = View.GONE
@@ -281,16 +340,7 @@ class HomeFragment : Fragment() {
                             binding.progressActive.progress = st.activeProgress
                         }
 
-                        binding.tvQueueTitle.text = "Antrean Unduhan (${st.queue.size})"
-                        binding.tvQueueEmpty.visibility = if (st.queue.isEmpty()) View.VISIBLE else View.GONE
-                        val hasFinished = st.queue.any {
-                            it.status == QueueStatus.DONE ||
-                                it.status == QueueStatus.FAILED ||
-                                it.status == QueueStatus.SKIPPED ||
-                                it.status == QueueStatus.CANCELED
-                        }
-                        binding.btnClearFinished.visibility = if (hasFinished) View.VISIBLE else View.GONE
-                        queueAdapter.submitList(st.queue)
+                        renderQueue(st.queue)
                     }
                 }
                 launch {
