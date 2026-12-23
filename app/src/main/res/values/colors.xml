@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="colorPrimary">#6750A4</color>
+    <color name="colorOnPrimary">#FFFFFF</color>
+    <color name="colorBackground">#F7F4FC</color>
+    <color name="colorSurface">#FFFFFF</color>
+    <color name="colorNavBar">#F1ECF8</color>
+    <color name="colorSurfaceVariant">#EFEAF7</color>
+    <color name="colorTonalBg">#E9E0F7</color>
+    <color name="colorInputBg">#FCFAFF</color>
+    <color name="colorInputStroke">#CCC2DC</color>
+    <color name="colorBorder">#E2D9F0</color>
+    <color name="colorTextPrimary">#1D1A22</color>
+    <color name="colorTextSecondary">#635B70</color>
+    <color name="colorDangerBg">#FCE8EC</color>
+    <color name="colorDangerText">#9E1C33</color>
+    <color name="colorErrorBg">#FCE8EC</color>
+    <color name="colorErrorBorder">#E3A3B0</color>
+    <color name="colorErrorText">#9E1C33</color>
+    <color name="colorInfoBg">#ECE5FA</color>
+    <color name="colorInfoText">#4A357A</color>
+    <color name="colorSuccessText">#136A3A</color>
+    <color name="colorWarningText">#9A5B00</color>
+    <color name="colorNavActive">#6750A4</color>
+    <color name="colorNavInactive">#797185</color>
+    <color name="colorBadge">#E5485D</color>
+    <color name="colorBadgeText">#FFFFFF</color>
+</resources>
