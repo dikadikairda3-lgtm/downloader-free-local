@@ -13,6 +13,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.downloaderfree.local.DownloaderApp
 import com.downloaderfree.local.R
+import com.downloaderfree.local.data.AppPrefs
 import com.downloaderfree.local.data.DownloadStateHolder
 import com.downloaderfree.local.data.MediaItem
 import com.downloaderfree.local.data.Platform
@@ -53,6 +54,15 @@ class DownloadsFragment : Fragment() {
         binding.rvDownloads.layoutManager = LinearLayoutManager(requireContext())
         binding.rvDownloads.adapter = mediaAdapter
 
+        binding.btnThemeCycle.setOnClickListener {
+            val next = when (AppPrefs.getThemeMode(requireContext())) {
+                AppPrefs.THEME_SYSTEM -> AppPrefs.THEME_DARK
+                AppPrefs.THEME_DARK -> AppPrefs.THEME_LIGHT
+                else -> AppPrefs.THEME_SYSTEM
+            }
+            AppPrefs.setThemeMode(requireContext(), next)
+        }
+
         binding.chipGroupFilter.setOnCheckedStateChangeListener { _, checkedIds ->
             selectedPlatform = when (checkedIds.firstOrNull()) {
                 R.id.chipInstagram -> Platform.INSTAGRAM
@@ -90,6 +100,10 @@ class DownloadsFragment : Fragment() {
                 MediaStoreHelper.querySavedMedia(ctx, null)
             }
             if (_binding == null) return@launch
+
+            val videoCount = allItems.count { it.isVideo }
+            val photoCount = allItems.size - videoCount
+            binding.tvDownloadsSubtitle.text = "Movies & Pictures • $videoCount video • $photoCount foto"
 
             val igCount = allItems.count { it.platform == Platform.INSTAGRAM }
             val fbCount = allItems.count { it.platform == Platform.FACEBOOK }
@@ -140,6 +154,7 @@ class DownloadsFragment : Fragment() {
             if (_binding == null) return@launch
             if (ok) {
                 showInlineMessage("Berhasil menghapus ${item.displayName}.", isError = false)
+                DownloadStateHolder.notifyMediaChanged()
                 refreshMedia()
             } else {
                 showInlineMessage("Gagal menghapus file (mungkin sudah dipindah atau tidak ada izin).", isError = true)
