@@ -13,10 +13,12 @@ import androidx.core.content.FileProvider
 import com.downloaderfree.local.data.MediaItem
 import com.downloaderfree.local.data.Platform
 import java.io.File
+import java.util.Locale
 
 object MediaStoreHelper {
     private val VIDEO_EXTS = setOf("mp4", "mkv", "webm", "mov", "m4v")
     private val IMAGE_EXTS = setOf("jpg", "jpeg", "png", "webp")
+    private val ID_LOCALE = Locale("id", "ID")
 
     fun isVideoFile(file: File): Boolean = file.extension.lowercase() in VIDEO_EXTS
     fun isImageFile(file: File): Boolean = file.extension.lowercase() in IMAGE_EXTS
@@ -143,14 +145,26 @@ object MediaStoreHelper {
         filterPlatform: Platform?
     ): List<MediaItem> {
         val items = mutableListOf<MediaItem>()
-        val projection = arrayOf(
-            MediaStore.MediaColumns._ID,
-            MediaStore.MediaColumns.DISPLAY_NAME,
-            MediaStore.MediaColumns.SIZE,
-            MediaStore.MediaColumns.DATE_ADDED,
-            MediaStore.MediaColumns.MIME_TYPE,
-            MediaStore.MediaColumns.RELATIVE_PATH
-        )
+        val projection = if (isVideo) {
+            arrayOf(
+                MediaStore.MediaColumns._ID,
+                MediaStore.MediaColumns.DISPLAY_NAME,
+                MediaStore.MediaColumns.SIZE,
+                MediaStore.MediaColumns.DATE_ADDED,
+                MediaStore.MediaColumns.MIME_TYPE,
+                MediaStore.MediaColumns.RELATIVE_PATH,
+                MediaStore.Video.Media.DURATION
+            )
+        } else {
+            arrayOf(
+                MediaStore.MediaColumns._ID,
+                MediaStore.MediaColumns.DISPLAY_NAME,
+                MediaStore.MediaColumns.SIZE,
+                MediaStore.MediaColumns.DATE_ADDED,
+                MediaStore.MediaColumns.MIME_TYPE,
+                MediaStore.MediaColumns.RELATIVE_PATH
+            )
+        }
         val pathPrefix = if (filterPlatform != null) {
             "$rootDir/Downloader Free/${filterPlatform.folderName}%"
         } else {
@@ -169,6 +183,7 @@ object MediaStoreHelper {
                 val dateIdx = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DATE_ADDED)
                 val mimeIdx = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.MIME_TYPE)
                 val relIdx = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.RELATIVE_PATH)
+                val durIdx = if (isVideo) cursor.getColumnIndex(MediaStore.Video.Media.DURATION) else -1
 
                 while (cursor.moveToNext()) {
                     val relPath = cursor.getString(relIdx).orEmpty().trimEnd('/')
@@ -180,6 +195,7 @@ object MediaStoreHelper {
                     val size = cursor.getLong(sizeIdx)
                     val dateAdded = cursor.getLong(dateIdx)
                     val mime = cursor.getString(mimeIdx) ?: if (isVideo) "video/mp4" else "image/jpeg"
+                    val durMs = if (durIdx >= 0) cursor.getLong(durIdx) else 0L
                     items.add(
                         MediaItem(
                             uri = uri,
@@ -188,7 +204,8 @@ object MediaStoreHelper {
                             isVideo = isVideo,
                             sizeBytes = size,
                             dateAddedSec = dateAdded,
-                            mimeType = mime
+                            mimeType = mime,
+                            durationMs = durMs
                         )
                     )
                 }
@@ -246,9 +263,22 @@ object MediaStoreHelper {
     fun formatFileSize(bytes: Long): String {
         if (bytes < 1024) return "$bytes B"
         val kb = bytes / 1024.0
-        if (kb < 1024) return String.format("%.1f KB", kb)
+        if (kb < 1024) return String.format(ID_LOCALE, "%.1f KB", kb)
         val mb = kb / 1024.0
-        if (mb < 1024) return String.format("%.2f MB", mb)
-        return String.format("%.2f GB", mb / 1024.0)
+        if (mb < 1024) return String.format(ID_LOCALE, "%.2f MB", mb)
+        return String.format(ID_LOCALE, "%.2f GB", mb / 1024.0)
+    }
+
+    fun formatDuration(ms: Long): String {
+        if (ms <= 0L) return ""
+        val totalSec = ms / 1000L
+        val sec = totalSec % 60L
+        val min = (totalSec / 60L) % 60L
+        val hrs = totalSec / 3600L
+        return if (hrs > 0L) {
+            String.format(Locale.US, "%d:%02d:%02d", hrs, min, sec)
+        } else {
+            String.format(Locale.US, "%d:%02d", min, sec)
+        }
     }
 }
