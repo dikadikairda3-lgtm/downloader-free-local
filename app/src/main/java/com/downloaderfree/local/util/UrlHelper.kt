@@ -45,7 +45,6 @@ object UrlHelper {
 
     fun isRetryableError(message: String): Boolean {
         val m = message.lowercase()
-        // Error autentikasi/link mati tidak perlu di-retry
         val fatalHints = listOf(
             "login required", "cookies", "private", "not found", "http error 404",
             "unsupported url", "unavailable", "removed", "deleted", "no video formats",
@@ -75,7 +74,7 @@ object UrlHelper {
         return when {
             m.contains("login") || m.contains("cookies") || m.contains("sign in") ||
                 m.contains("rate-limit reached") ->
-                "${platform.displayName} meminta login/cookies atau kena batas akses. Tempel cookies Netscape di Pengaturan."
+                "${platform.displayName} membatasi akses atau meminta login. Tutup lalu buka ulang aplikasi untuk cek update yt-dlp terbaru, atau coba lagi nanti."
 
             m.contains("private") ->
                 "Postingan ${platform.displayName} bersifat privat."
@@ -87,7 +86,7 @@ object UrlHelper {
                 "Media tidak tersedia atau sudah dihapus."
 
             m.contains("no video formats") || m.contains("there is no video") ->
-                "Postingan berupa foto/carousel yang belum bisa diambil tanpa cookies valid."
+                "Postingan berupa foto/carousel yang belum bisa diambil."
 
             else -> raw.lineSequence().lastOrNull { it.isNotBlank() }?.take(220)
                 ?: "Gagal mengunduh media."
