@@ -138,6 +138,13 @@ class HomeFragment : Fragment() {
         }
     }
 
+    private fun readClipboardText(): String {
+        val cb = requireContext().getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        val clip = cb?.primaryClip ?: return ""
+        if (clip.itemCount == 0) return ""
+        return clip.getItemAt(0).coerceToText(requireContext())?.toString().orEmpty().trim()
+    }
+
     private fun setupButtons() {
         binding.btnToggleSettings.setOnClickListener {
             val isVisible = binding.cardSettings.visibility == View.VISIBLE
@@ -156,40 +163,40 @@ class HomeFragment : Fragment() {
             }
         }
 
-        binding.btnPaste.setOnClickListener {
-            val cb = requireContext().getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-            val text = cb?.primaryClip?.getItemAt(0)?.coerceToText(requireContext())?.toString().orEmpty()
-            if (text.isBlank()) {
-                DownloadStateHolder.showMessage("Clipboard kosong.", isError = true)
-                return@setOnClickListener
-            }
-            appendUrlsToInput(text)
-        }
-
-        binding.btnClearInput.setOnClickListener {
-            binding.etUrls.setText("")
-        }
-
         binding.btnStartDownload.setOnClickListener {
-            val raw = binding.etUrls.text?.toString().orEmpty()
+            val typedRaw = binding.etUrls.text?.toString().orEmpty().trim()
+            val fromInput = typedRaw.isNotEmpty()
+            val raw = if (fromInput) typedRaw else readClipboardText()
+
             if (raw.isBlank()) {
-                DownloadStateHolder.showMessage("Masukkan minimal 1 link Instagram, Facebook, atau TikTok.", isError = true)
-                return@setOnClickListener
-            }
-            val (valid, unsupported) = UrlHelper.parseSupportedUrls(raw)
-            if (valid.isEmpty()) {
                 DownloadStateHolder.showMessage(
-                    "Tidak ditemukan link Instagram, Facebook, atau TikTok yang valid.",
+                    "Clipboard kosong. Salin link Instagram, Facebook, atau TikTok dulu.",
                     isError = true
                 )
                 return@setOnClickListener
             }
+
+            val (valid, unsupported) = UrlHelper.parseSupportedUrls(raw)
+            if (valid.isEmpty()) {
+                val errMsg = if (fromInput) {
+                    "Link di kolom input bukan link Instagram, Facebook, atau TikTok yang valid."
+                } else {
+                    "Link di clipboard bukan link Instagram, Facebook, atau TikTok yang valid."
+                }
+                DownloadStateHolder.showMessage(errMsg, isError = true)
+                return@setOnClickListener
+            }
+
             if (!DownloadStateHolder.state.value.isRunning) {
                 DownloadStateHolder.clearFinished()
                 showAllQueue = false
             }
+
             DownloadStateHolder.enqueueUrls(valid)
-            binding.etUrls.setText("")
+            if (fromInput) {
+                binding.etUrls.setText("")
+            }
+
             val extra = if (unsupported.isNotEmpty()) {
                 " (${unsupported.size} link lain diabaikan)."
             } else {
