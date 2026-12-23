@@ -45,35 +45,33 @@ class HomeFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
+        updateThemeButtonText()
         binding.tvVersion.text = "v${BuildConfig.VERSION_NAME}"
 
         binding.rvQueue.layoutManager = LinearLayoutManager(requireContext())
         binding.rvQueue.adapter = queueAdapter
         (binding.rvQueue.itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
 
-        setupThemeToggle()
         setupButtons()
         observeState()
     }
 
-    private fun setupThemeToggle() {
-        val checkedId = when (AppPrefs.getThemeMode(requireContext())) {
-            AppPrefs.THEME_DARK -> R.id.btnThemeDark
-            AppPrefs.THEME_LIGHT -> R.id.btnThemeLight
-            else -> R.id.btnThemeSystem
+    private fun updateThemeButtonText() {
+        val label = when (AppPrefs.getThemeMode(requireContext())) {
+            AppPrefs.THEME_DARK -> "Gelap"
+            AppPrefs.THEME_LIGHT -> "Terang"
+            else -> "Sistem"
         }
-        binding.toggleTheme.check(checkedId)
-        binding.toggleTheme.addOnButtonCheckedListener { _, id, isChecked ->
-            if (!isChecked) return@addOnButtonCheckedListener
-            val mode = when (id) {
-                R.id.btnThemeDark -> AppPrefs.THEME_DARK
-                R.id.btnThemeLight -> AppPrefs.THEME_LIGHT
-                else -> AppPrefs.THEME_SYSTEM
-            }
-            if (mode != AppPrefs.getThemeMode(requireContext())) {
-                AppPrefs.setThemeMode(requireContext(), mode)
-            }
+        binding.btnThemeCycle.text = label
+    }
+
+    private fun cycleTheme() {
+        val next = when (AppPrefs.getThemeMode(requireContext())) {
+            AppPrefs.THEME_SYSTEM -> AppPrefs.THEME_DARK
+            AppPrefs.THEME_DARK -> AppPrefs.THEME_LIGHT
+            else -> AppPrefs.THEME_SYSTEM
         }
+        AppPrefs.setThemeMode(requireContext(), next)
     }
 
     private fun readClipboardText(): String {
@@ -84,14 +82,8 @@ class HomeFragment : Fragment() {
     }
 
     private fun setupButtons() {
-        binding.btnToggleSettings.setOnClickListener {
-            val isVisible = binding.cardSettings.visibility == View.VISIBLE
-            binding.cardSettings.visibility = if (isVisible) View.GONE else View.VISIBLE
-            binding.btnToggleSettings.text = if (isVisible) "Pengaturan" else "Tutup"
-        }
-
-        binding.btnDismissMessage.setOnClickListener {
-            DownloadStateHolder.dismissMessage()
+        binding.btnThemeCycle.setOnClickListener {
+            cycleTheme()
         }
 
         binding.tvQueueTitle.setOnClickListener {
@@ -155,6 +147,7 @@ class HomeFragment : Fragment() {
         binding.btnClearFinished.setOnClickListener {
             showAllQueue = false
             DownloadStateHolder.clearFinished()
+            DownloadStateHolder.dismissMessage()
         }
     }
 
@@ -167,14 +160,33 @@ class HomeFragment : Fragment() {
         binding.etUrls.setSelection(merged.length)
     }
 
+    private fun findFocusedItem(queue: List<QueueItem>): QueueItem? {
+        return queue.firstOrNull {
+            it.status == QueueStatus.DOWNLOADING ||
+                it.status == QueueStatus.RETRYING ||
+                it.status == QueueStatus.WAITING_DELAY
+        } ?: queue.firstOrNull {
+            it.status == QueueStatus.PENDING
+        } ?: queue.lastOrNull {
+            it.status == QueueStatus.FAILED
+        } ?: queue.lastOrNull()
+    }
+
     private fun renderQueue(queue: List<QueueItem>) {
         latestQueue = queue
         if (queue.size <= 1) showAllQueue = false
 
+        if (queue.isEmpty()) {
+            binding.layoutQueueHeader.visibility = View.GONE
+            binding.btnClearFinished.visibility = View.GONE
+            queueAdapter.submitList(emptyList())
+            return
+        }
+
+        binding.layoutQueueHeader.visibility = View.VISIBLE
         val doneCount = queue.count { it.status == QueueStatus.DONE }
         val failCount = queue.count { it.status == QueueStatus.FAILED }
         binding.tvQueueTitle.text = when {
-            queue.isEmpty() -> "Antrean Unduhan (0)"
             queue.size == 1 -> "Status Unduhan (1)"
             !showAllQueue -> {
                 val summary = if (failCount > 0) "$doneCount OK · $failCount gagal" else "$doneCount selesai"
@@ -183,7 +195,6 @@ class HomeFragment : Fragment() {
             else -> "Antrean (${queue.size}) ▴"
         }
 
-        binding.tvQueueEmpty.visibility = if (queue.isEmpty()) View.VISIBLE else View.GONE
         val hasFinished = queue.any {
             it.status == QueueStatus.DONE ||
                 it.status == QueueStatus.FAILED ||
@@ -195,16 +206,7 @@ class HomeFragment : Fragment() {
         val displayList = if (showAllQueue || queue.size <= 1) {
             queue
         } else {
-            val focused = queue.firstOrNull {
-                it.status == QueueStatus.DOWNLOADING ||
-                    it.status == QueueStatus.RETRYING ||
-                    it.status == QueueStatus.WAITING_DELAY
-            } ?: queue.firstOrNull {
-                it.status == QueueStatus.PENDING
-            } ?: queue.lastOrNull {
-                it.status == QueueStatus.FAILED
-            } ?: queue.lastOrNull()
-            listOfNotNull(focused)
+            listOfNotNull(findFocusedItem(queue))
         }
         queueAdapter.submitList(displayList)
     }
@@ -214,25 +216,51 @@ class HomeFragment : Fragment() {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch {
                     DownloadStateHolder.state.collect { st ->
-                        binding.tvEngineStatus.text = st.engineStatus
-
-                        if (st.message != null) {
-                            binding.boxMessage.visibility = View.VISIBLE
-                            binding.tvMessage.text = st.message.text
-                            val bgColor = if (st.message.isError) R.color.colorErrorBg else R.color.colorInfoBg
-                            val txtColor = if (st.message.isError) R.color.colorErrorText else R.color.colorInfoText
-                            binding.boxMessage.background?.mutate()?.setTint(
-                                ContextCompat.getColor(requireContext(), bgColor)
-                            )
-                            binding.tvMessage.setTextColor(ContextCompat.getColor(requireContext(), txtColor))
+                        val engineVer = st.ytDlpVersion.ifBlank { AppPrefs.getLastYtDlpVersion(requireContext()) }
+                        binding.tvVersion.text = if (engineVer.isNotBlank()) {
+                            "v${BuildConfig.VERSION_NAME} • yt-dlp $engineVer"
                         } else {
-                            binding.boxMessage.visibility = View.GONE
+                            "v${BuildConfig.VERSION_NAME}"
                         }
 
-                        binding.cardActiveStatus.visibility = if (st.isRunning) View.VISIBLE else View.GONE
+                        val focused = findFocusedItem(st.queue)
+                        binding.tvPlatformLabel.text = if (focused != null) {
+                            "Platform: ${focused.platform.displayName}"
+                        } else {
+                            "Platform: -"
+                        }
+
+                        when {
+                            st.isRunning -> {
+                                val detailText = st.activeDetail.ifBlank { st.activeSummary }
+                                binding.tvStatusMessage.text = detailText.ifBlank { "Memproses unduhan…" }
+                                binding.tvStatusMessage.setTextColor(
+                                    ContextCompat.getColor(requireContext(), R.color.colorTextPrimary)
+                                )
+                            }
+                            st.message != null -> {
+                                binding.tvStatusMessage.text = st.message.text
+                                val color = if (st.message.isError) R.color.colorErrorText else R.color.colorTextPrimary
+                                binding.tvStatusMessage.setTextColor(
+                                    ContextCompat.getColor(requireContext(), color)
+                                )
+                            }
+                            else -> {
+                                binding.tvStatusMessage.text = if (!st.engineReady) {
+                                    st.engineStatus
+                                } else {
+                                    "Siap mengunduh video atau foto."
+                                }
+                                binding.tvStatusMessage.setTextColor(
+                                    ContextCompat.getColor(requireContext(), R.color.colorTextPrimary)
+                                )
+                            }
+                        }
+
+                        val activeVis = if (st.isRunning) View.VISIBLE else View.GONE
+                        binding.progressActive.visibility = activeVis
+                        binding.layoutActiveControls.visibility = activeVis
                         if (st.isRunning) {
-                            binding.tvActiveSummary.text = st.activeSummary.ifBlank { "Memproses antrean…" }
-                            binding.tvActiveDetail.text = st.activeDetail
                             binding.progressActive.isIndeterminate = st.activeProgress <= 0
                             binding.progressActive.progress = st.activeProgress
                         }
