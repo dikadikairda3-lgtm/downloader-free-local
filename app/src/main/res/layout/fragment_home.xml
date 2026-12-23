@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout android:background="@color/colorBackground" android:layout_height="match_parent" android:layout_width="match_parent" xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto">
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/colorBackground">
 
     <androidx.core.widget.NestedScrollView
         android:layout_width="match_parent"
@@ -9,16 +13,40 @@
         android:paddingTop="14dp"
         android:paddingBottom="34dp">
 
-        <LinearLayout android:layout_height="wrap_content" android:layout_width="match_parent" android:orientation="vertical">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
 
             <!-- Header -->
-            <LinearLayout android:gravity="center_vertical" android:layout_height="wrap_content" android:layout_width="match_parent" android:orientation="horizontal" android:paddingBottom="10dp">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingBottom="10dp">
 
-                <LinearLayout android:layout_height="wrap_content" android:layout_weight="1" android:layout_width="0dp" android:orientation="vertical">
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
 
-                    <TextView android:layout_height="wrap_content" android:layout_width="wrap_content" android:text="@string/app_name" android:textColor="@color/colorTextPrimary" android:textSize="20sp" android:textStyle="bold"/>
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/app_name"
+                        android:textColor="@color/colorTextPrimary"
+                        android:textSize="20sp"
+                        android:textStyle="bold" />
 
-                    <TextView android:id="@+id/tvEngineStatus" android:layout_height="wrap_content" android:layout_width="wrap_content" android:text="Menyiapkan mesin yt-dlp…" android:textColor="@color/colorTextSecondary" android:textSize="12sp"/>
+                    <TextView
+                        android:id="@+id/tvEngineStatus"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Menyiapkan mesin yt-dlp…"
+                        android:textColor="@color/colorTextSecondary"
+                        android:textSize="12sp" />
                 </LinearLayout>
 
                 <com.google.android.material.button.MaterialButton
@@ -33,9 +61,25 @@
             </LinearLayout>
 
             <!-- Kotak Pesan Error / Info Inline -->
-            <LinearLayout android:background="@drawable/bg_status_box" android:gravity="center_vertical" android:id="@+id/boxMessage" android:layout_height="wrap_content" android:layout_marginBottom="10dp" android:layout_width="match_parent" android:orientation="horizontal" android:padding="10dp" android:visibility="gone">
+            <LinearLayout
+                android:id="@+id/boxMessage"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="10dp"
+                android:background="@drawable/bg_status_box"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="10dp"
+                android:visibility="gone">
 
-                <TextView android:id="@+id/tvMessage" android:layout_height="wrap_content" android:layout_weight="1" android:layout_width="0dp" android:textColor="@color/colorInfoText" android:textIsSelectable="true" android:textSize="12sp"/>
+                <TextView
+                    android:id="@+id/tvMessage"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:textColor="@color/colorInfoText"
+                    android:textIsSelectable="true"
+                    android:textSize="12sp" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnDismissMessage"
@@ -62,9 +106,19 @@
                 app:strokeColor="@color/colorBorder"
                 app:strokeWidth="1dp">
 
-                <LinearLayout android:layout_height="wrap_content" android:layout_width="match_parent" android:orientation="vertical" android:padding="14dp">
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="14dp">
 
-                    <TextView android:layout_height="wrap_content" android:layout_width="wrap_content" android:text="Tema Aplikasi" android:textColor="@color/colorTextPrimary" android:textSize="13sp" android:textStyle="bold"/>
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Tema Aplikasi"
+                        android:textColor="@color/colorTextPrimary"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
 
                     <com.google.android.material.button.MaterialButtonToggleGroup
                         android:id="@+id/toggleTheme"
@@ -103,16 +157,40 @@
                             android:textSize="12sp" />
                     </com.google.android.material.button.MaterialButtonToggleGroup>
 
-                    <View android:background="@color/colorBorder" android:layout_height="1dp" android:layout_marginBottom="12dp" android:layout_width="match_parent"/>
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginBottom="12dp"
+                        android:background="@color/colorBorder" />
 
                     <!-- Update yt-dlp -->
-                    <LinearLayout android:gravity="center_vertical" android:layout_height="wrap_content" android:layout_width="match_parent" android:orientation="horizontal">
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
 
-                        <LinearLayout android:layout_height="wrap_content" android:layout_weight="1" android:layout_width="0dp" android:orientation="vertical">
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
 
-                            <TextView android:layout_height="wrap_content" android:layout_width="wrap_content" android:text="Mesin yt-dlp" android:textColor="@color/colorTextPrimary" android:textSize="13sp" android:textStyle="bold"/>
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Mesin yt-dlp"
+                                android:textColor="@color/colorTextPrimary"
+                                android:textSize="13sp"
+                                android:textStyle="bold" />
 
-                            <TextView android:id="@+id/tvYtDlpVersion" android:layout_height="wrap_content" android:layout_width="wrap_content" android:text="Versi: belum diketahui" android:textColor="@color/colorTextSecondary" android:textSize="12sp"/>
+                            <TextView
+                                android:id="@+id/tvYtDlpVersion"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Versi: belum diketahui"
+                                android:textColor="@color/colorTextSecondary"
+                                android:textSize="12sp" />
                         </LinearLayout>
 
                         <com.google.android.material.button.MaterialButton
@@ -124,14 +202,38 @@
                             android:textSize="12sp" />
                     </LinearLayout>
 
-                    <TextView android:id="@+id/tvUpdateStatus" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:layout_width="match_parent" android:textColor="@color/colorTextSecondary" android:textSize="12sp" android:visibility="gone"/>
+                    <TextView
+                        android:id="@+id/tvUpdateStatus"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:textColor="@color/colorTextSecondary"
+                        android:textSize="12sp"
+                        android:visibility="gone" />
 
-                    <View android:background="@color/colorBorder" android:layout_height="1dp" android:layout_marginVertical="12dp" android:layout_width="match_parent"/>
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginVertical="12dp"
+                        android:background="@color/colorBorder" />
 
                     <!-- Cookies Netscape -->
-                    <TextView android:layout_height="wrap_content" android:layout_width="wrap_content" android:text="Cookies Format Netscape (Opsional)" android:textColor="@color/colorTextPrimary" android:textSize="13sp" android:textStyle="bold"/>
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Cookies Format Netscape (Opsional)"
+                        android:textColor="@color/colorTextPrimary"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
 
-                    <TextView android:id="@+id/tvCookieStatus" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:layout_width="match_parent" android:text="Belum ada cookies tersimpan." android:textColor="@color/colorTextSecondary" android:textSize="12sp"/>
+                    <TextView
+                        android:id="@+id/tvCookieStatus"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="Belum ada cookies tersimpan."
+                        android:textColor="@color/colorTextSecondary"
+                        android:textSize="12sp" />
 
                     <com.google.android.material.textfield.TextInputLayout
                         style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
@@ -152,7 +254,11 @@
                             android:textSize="11sp" />
                     </com.google.android.material.textfield.TextInputLayout>
 
-                    <LinearLayout android:layout_height="wrap_content" android:layout_marginTop="8dp" android:layout_width="match_parent" android:orientation="horizontal">
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:orientation="horizontal">
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnImportCookies"
@@ -186,7 +292,7 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- Kartu Input Link -->
+            <!-- Kartu Input Link (1 Tombol: Tempel & Download) -->
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -197,13 +303,18 @@
                 app:strokeColor="@color/colorBorder"
                 app:strokeWidth="1dp">
 
-                <LinearLayout android:layout_height="wrap_content" android:layout_width="match_parent" android:orientation="vertical" android:padding="14dp">
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="14dp">
 
                     <com.google.android.material.textfield.TextInputLayout
                         style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:hint="@string/hint_urls">
+                        android:hint="Opsional: ketik banyak link (1 baris per link)"
+                        app:endIconMode="clear_text">
 
                         <com.google.android.material.textfield.TextInputEditText
                             android:id="@+id/etUrls"
@@ -213,38 +324,26 @@
                             android:imeOptions="actionNone"
                             android:inputType="textMultiLine|textUri"
                             android:maxLines="7"
-                            android:minLines="3"
+                            android:minLines="2"
                             android:textColor="@color/colorTextPrimary"
                             android:textSize="13sp" />
                     </com.google.android.material.textfield.TextInputLayout>
-
-                    <LinearLayout android:layout_height="wrap_content" android:layout_marginTop="10dp" android:layout_width="match_parent" android:orientation="horizontal">
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnPaste"
-                            style="@style/Widget.Material3.Button.OutlinedButton"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_marginEnd="8dp"
-                            android:layout_weight="1"
-                            android:text="Tempel" />
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnClearInput"
-                            style="@style/Widget.Material3.Button.TextButton"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="Bersihkan" />
-                    </LinearLayout>
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnStartDownload"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:text="Mulai / Tambah ke Antrean (maks. 1080p)" />
+                        android:layout_marginTop="10dp"
+                        android:minHeight="48dp"
+                        android:text="Tempel &amp; Download (maks. 1080p)" />
 
-                    <TextView android:layout_height="wrap_content" android:layout_marginTop="6dp" android:layout_width="match_parent" android:text="Jeda anti-rate limit otomatis: IG 12–16 dtk · TikTok/FB 4–6 dtk. Video &amp; foto dipisah ke folder platform." android:textColor="@color/colorTextSecondary" android:textSize="11sp"/>
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:text="Jeda anti-rate limit otomatis: IG 12–16 dtk · TikTok/FB 4–6 dtk. Video &amp; foto dipisah ke folder platform."
+                        android:textColor="@color/colorTextSecondary"
+                        android:textSize="11sp" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
@@ -261,15 +360,43 @@
                 app:strokeColor="@color/colorPrimary"
                 app:strokeWidth="1dp">
 
-                <LinearLayout android:layout_height="wrap_content" android:layout_width="match_parent" android:orientation="vertical" android:padding="14dp">
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="14dp">
 
-                    <TextView android:id="@+id/tvActiveSummary" android:layout_height="wrap_content" android:layout_width="match_parent" android:text="Memproses antrean…" android:textColor="@color/colorTextPrimary" android:textSize="13sp" android:textStyle="bold"/>
+                    <TextView
+                        android:id="@+id/tvActiveSummary"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Memproses antrean…"
+                        android:textColor="@color/colorTextPrimary"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
 
-                    <ProgressBar android:id="@+id/progressActive" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:layout_width="match_parent" android:max="100" android:progress="0" style="?android:attr/progressBarStyleHorizontal"/>
+                    <ProgressBar
+                        android:id="@+id/progressActive"
+                        style="?android:attr/progressBarStyleHorizontal"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:max="100"
+                        android:progress="0" />
 
-                    <TextView android:id="@+id/tvActiveDetail" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:layout_width="match_parent" android:textColor="@color/colorTextSecondary" android:textSize="12sp"/>
+                    <TextView
+                        android:id="@+id/tvActiveDetail"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:textColor="@color/colorTextSecondary"
+                        android:textSize="12sp" />
 
-                    <LinearLayout android:layout_height="wrap_content" android:layout_marginTop="10dp" android:layout_width="match_parent" android:orientation="horizontal">
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:orientation="horizontal">
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnSkip"
@@ -293,9 +420,22 @@
             </com.google.android.material.card.MaterialCardView>
 
             <!-- Header Daftar Antrean -->
-            <LinearLayout android:gravity="center_vertical" android:layout_height="wrap_content" android:layout_marginBottom="6dp" android:layout_width="match_parent" android:orientation="horizontal">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="6dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
 
-                <TextView android:id="@+id/tvQueueTitle" android:layout_height="wrap_content" android:layout_weight="1" android:layout_width="0dp" android:text="Antrean Unduhan (0)" android:textColor="@color/colorTextPrimary" android:textSize="14sp" android:textStyle="bold"/>
+                <TextView
+                    android:id="@+id/tvQueueTitle"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Antrean Unduhan (0)"
+                    android:textColor="@color/colorTextPrimary"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnClearFinished"
@@ -309,7 +449,15 @@
                     android:visibility="gone" />
             </LinearLayout>
 
-            <TextView android:id="@+id/tvQueueEmpty" android:layout_height="wrap_content" android:layout_width="match_parent" android:paddingVertical="18dp" android:text="Belum ada antrean. Tempel link atau bagikan langsung dari Instagram, Facebook, atau TikTok." android:textAlignment="center" android:textColor="@color/colorTextSecondary" android:textSize="12sp"/>
+            <TextView
+                android:id="@+id/tvQueueEmpty"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingVertical="18dp"
+                android:text="Belum ada antrean. Salin link lalu tekan Tempel &amp; Download, atau bagikan langsung dari Instagram, Facebook, atau TikTok."
+                android:textAlignment="center"
+                android:textColor="@color/colorTextSecondary"
+                android:textSize="12sp" />
 
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/rvQueue"
@@ -321,6 +469,18 @@
     </androidx.core.widget.NestedScrollView>
 
     <!-- Label versi otomatis di pojok kanan bawah Beranda -->
-    <TextView android:background="@color/colorBackground" android:id="@+id/tvVersion" android:layout_gravity="bottom|end" android:layout_height="wrap_content" android:layout_marginBottom="6dp" android:layout_marginEnd="12dp" android:layout_width="wrap_content" android:paddingHorizontal="6dp" android:paddingVertical="2dp" android:text="v1.0.0" android:textColor="@color/colorTextSecondary" android:textSize="11sp"/>
+    <TextView
+        android:id="@+id/tvVersion"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|end"
+        android:layout_marginEnd="12dp"
+        android:layout_marginBottom="6dp"
+        android:background="@color/colorBackground"
+        android:paddingHorizontal="6dp"
+        android:paddingVertical="2dp"
+        android:text="v1.0.0"
+        android:textColor="@color/colorTextSecondary"
+        android:textSize="11sp" />
 
 </FrameLayout>
