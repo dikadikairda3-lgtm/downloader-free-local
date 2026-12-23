@@ -86,12 +86,27 @@ class DownloadsFragment : Fragment() {
         val filter = selectedPlatform
         val ctx = requireContext().applicationContext
         viewLifecycleOwner.lifecycleScope.launch {
-            val items = withContext(Dispatchers.IO) {
-                MediaStoreHelper.querySavedMedia(ctx, filter)
+            val allItems = withContext(Dispatchers.IO) {
+                MediaStoreHelper.querySavedMedia(ctx, null)
             }
             if (_binding == null) return@launch
-            mediaAdapter.submitList(items)
-            binding.tvEmptyDownloads.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
+
+            val igCount = allItems.count { it.platform == Platform.INSTAGRAM }
+            val fbCount = allItems.count { it.platform == Platform.FACEBOOK }
+            val ttCount = allItems.count { it.platform == Platform.TIKTOK }
+
+            binding.chipAll.text = "Semua ${allItems.size}"
+            binding.chipInstagram.text = "IG $igCount"
+            binding.chipFacebook.text = "FB $fbCount"
+            binding.chipTikTok.text = "TikTok $ttCount"
+
+            val filtered = if (filter != null) {
+                allItems.filter { it.platform == filter }
+            } else {
+                allItems
+            }
+            mediaAdapter.submitList(filtered)
+            binding.tvEmptyDownloads.visibility = if (filtered.isEmpty()) View.VISIBLE else View.GONE
         }
     }
 
@@ -137,7 +152,9 @@ class DownloadsFragment : Fragment() {
         binding.tvMediaMessage.text = text
         val bg = if (isError) R.color.colorErrorBg else R.color.colorInfoBg
         val fg = if (isError) R.color.colorErrorText else R.color.colorInfoText
-        binding.tvMediaMessage.background.setTint(ContextCompat.getColor(requireContext(), bg))
+        binding.tvMediaMessage.background?.mutate()?.setTint(
+            ContextCompat.getColor(requireContext(), bg)
+        )
         binding.tvMediaMessage.setTextColor(ContextCompat.getColor(requireContext(), fg))
     }
 
