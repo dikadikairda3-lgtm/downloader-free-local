@@ -8,9 +8,6 @@ on:
 permissions:
   contents: read
 
-env:
-  ANDROID_USER_HOME: ${{ runner.temp }}/android-user-home
-
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -38,6 +35,8 @@ jobs:
             echo "::error::Secret DEBUG_KEYSTORE_BASE64 belum diisi atau kosong."
             exit 1
           fi
+          ANDROID_USER_HOME="$RUNNER_TEMP/android-user-home"
+          echo "ANDROID_USER_HOME=$ANDROID_USER_HOME" >> "$GITHUB_ENV"
           mkdir -p "$ANDROID_USER_HOME"
           printf '%s' "$DEBUG_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > "$ANDROID_USER_HOME/debug.keystore"
           if [ ! -s "$ANDROID_USER_HOME/debug.keystore" ]; then
