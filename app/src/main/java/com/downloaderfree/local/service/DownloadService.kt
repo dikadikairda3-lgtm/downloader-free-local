@@ -323,7 +323,9 @@ class DownloadService : Service() {
 
         val request = YoutubeDLRequest(item.url).apply {
             addOption("-o", File(jobDir, "${item.platform.shortPrefix}_%(id)s_%(autonumber)02d.%(ext)s").absolutePath)
-            addOption("-f", "bestvideo[height<=1080]+bestaudio/best[height<=1080]/best")
+            // Kualitas tertinggi tanpa batas resolusi (video vertikal 1080x1920/2K/4K ikut terambil)
+            addOption("-f", "bv*+ba[ext=m4a]/bv*+ba/b")
+            addOption("-S", "res,fps,br,ext:mp4:m4a")
             addOption("--merge-output-format", "mp4")
             addOption("--yes-playlist")
             addOption("--restrict-filenames")
