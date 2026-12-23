@@ -1,0 +1,126 @@
+package com.downloaderfree.local
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import com.downloaderfree.local.data.DownloadStateHolder
+import com.downloaderfree.local.databinding.ActivityMainBinding
+import com.downloaderfree.local.ui.DownloadsFragment
+import com.downloaderfree.local.ui.HomeFragment
+
+class MainActivity : AppCompatActivity() {
+
+    private lateinit var binding: ActivityMainBinding
+    private lateinit var homeFragment: HomeFragment
+    private lateinit var downloadsFragment: DownloadsFragment
+
+    private val permissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { /* Tidak memakai pop-up; UI tetap bisa dipakai dan status tampil inline bila gagal */ }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        binding = ActivityMainBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+
+        if (savedInstanceState == null) {
+            homeFragment = HomeFragment()
+            downloadsFragment = DownloadsFragment()
+            supportFragmentManager.beginTransaction()
+                .add(R.id.fragmentContainer, downloadsFragment, TAG_DOWNLOADS)
+                .hide(downloadsFragment)
+                .add(R.id.fragmentContainer, homeFragment, TAG_HOME)
+                .commit()
+        } else {
+            homeFragment = supportFragmentManager.findFragmentByTag(TAG_HOME) as? HomeFragment
+                ?: HomeFragment()
+            downloadsFragment = supportFragmentManager.findFragmentByTag(TAG_DOWNLOADS) as? DownloadsFragment
+                ?: DownloadsFragment()
+        }
+
+        binding.bottomNav.setOnItemSelectedListener { item ->
+            when (item.itemId) {
+                R.id.nav_home -> {
+                    supportFragmentManager.beginTransaction()
+                        .hide(downloadsFragment)
+                        .show(homeFragment)
+                        .commit()
+                    true
+                }
+
+                R.id.nav_downloads -> {
+                    supportFragmentManager.beginTransaction()
+                        .hide(homeFragment)
+                        .show(downloadsFragment)
+                        .commit()
+                    downloadsFragment.refreshMedia()
+                    true
+                }
+
+                else -> false
+            }
+        }
+
+        requestNeededPermissions()
+        handleShareIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleShareIntent(intent)
+    }
+
+    private fun handleShareIntent(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_SEND) return
+        val sharedText = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return
+        if (sharedText.isBlank()) return
+        DownloadStateHolder.pushSharedText(sharedText)
+        if (binding.bottomNav.selectedItemId != R.id.nav_home) {
+            binding.bottomNav.selectedItemId = R.id.nav_home
+        }
+    }
+
+    private fun requestNeededPermissions() {
+        val needed = mutableListOf<String>()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (!hasPermission(Manifest.permission.POST_NOTIFICATIONS)) {
+                needed.add(Manifest.permission.POST_NOTIFICATIONS)
+            }
+            if (!hasPermission(Manifest.permission.READ_MEDIA_VIDEO)) {
+                needed.add(Manifest.permission.READ_MEDIA_VIDEO)
+            }
+            if (!hasPermission(Manifest.permission.READ_MEDIA_IMAGES)) {
+                needed.add(Manifest.permission.READ_MEDIA_IMAGES)
+            }
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            if (!hasPermission(Manifest.permission.READ_EXTERNAL_STORAGE)) {
+                needed.add(Manifest.permission.READ_EXTERNAL_STORAGE)
+            }
+        } else {
+            if (!hasPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE)) {
+                needed.add(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+            }
+            if (!hasPermission(Manifest.permission.READ_EXTERNAL_STORAGE)) {
+                needed.add(Manifest.permission.READ_EXTERNAL_STORAGE)
+            }
+        }
+
+        if (needed.isNotEmpty()) {
+            permissionLauncher.launch(needed.toTypedArray())
+        }
+    }
+
+    private fun hasPermission(permission: String): Boolean =
+        ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
+
+    companion object {
+        private const val TAG_HOME = "tab_home"
+        private const val TAG_DOWNLOADS = "tab_downloads"
+    }
+}
