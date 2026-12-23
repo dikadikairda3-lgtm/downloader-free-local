@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout android:background="@color/colorBackground" android:layout_height="match_parent" android:layout_width="match_parent" android:orientation="vertical" android:paddingHorizontal="14dp" android:paddingTop="14dp" xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <LinearLayout android:gravity="center_vertical" android:layout_height="wrap_content" android:layout_width="match_parent" android:orientation="horizontal">
+
+        <TextView android:layout_height="wrap_content" android:layout_weight="1" android:layout_width="0dp" android:text="Hasil Unduhan" android:textColor="@color/colorTextPrimary" android:textSize="20sp" android:textStyle="bold"/>
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnRefreshMedia"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minWidth="0dp"
+            android:text="Segarkan"
+            android:textSize="12sp"
+            app:strokeColor="@color/colorBorder" />
+    </LinearLayout>
+
+    <HorizontalScrollView android:layout_height="wrap_content" android:layout_marginTop="8dp" android:layout_width="match_parent" android:scrollbars="none">
+
+        <com.google.android.material.chip.ChipGroup
+            android:id="@+id/chipGroupFilter"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            app:checkedChip="@+id/chipAll"
+            app:selectionRequired="true"
+            app:singleLine="true"
+            app:singleSelection="true">
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chipAll"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Semua" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chipInstagram"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Instagram" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chipFacebook"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Facebook" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chipTikTok"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="TikTok" />
+
+        </com.google.android.material.chip.ChipGroup>
+    </HorizontalScrollView>
+
+    <TextView android:background="@drawable/bg_status_box" android:id="@+id/tvMediaMessage" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:layout_width="match_parent" android:padding="10dp" android:textColor="@color/colorInfoText" android:textSize="12sp" android:visibility="gone"/>
+
+    <TextView android:id="@+id/tvEmptyDownloads" android:layout_height="wrap_content" android:layout_marginTop="28dp" android:layout_width="match_parent" android:text="Belum ada media tersimpan pada filter ini." android:textAlignment="center" android:textColor="@color/colorTextSecondary" android:textSize="13sp" android:visibility="gone"/>
+
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/rvDownloads"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="6dp"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:paddingBottom="12dp" />
+
+</LinearLayout>
