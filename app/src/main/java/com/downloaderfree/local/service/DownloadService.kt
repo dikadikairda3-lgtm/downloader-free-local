@@ -37,6 +37,7 @@ import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
 import kotlin.random.Random
 
 class DownloadService : Service() {
@@ -233,6 +234,54 @@ class DownloadService : Service() {
                     } else {
                         lastError = "Gagal memindahkan file ke folder Movies/Pictures."
                     }
+                } else if (item.platform == Platform.INSTAGRAM && !cancelAllRequested && !skipCurrentRequested) {
+                    // Jalur cadangan Instagram tanpa login (embed -> preview -> guest GraphQL)
+                    DownloadStateHolder.setRunning(true, header, "Mencoba jalur tanpa login IG…", 0)
+                    updateNotification(header, "Mencoba jalur tanpa login IG…", 0, indeterminate = true)
+                    val igFallbackCount = tryInstagramCookielessFallback(item, jobDir)
+                    if (igFallbackCount > 0) {
+                        val mediaFiles = jobDir.listFiles().orEmpty()
+                            .filter { it.isFile && MediaStoreHelper.isMediaFile(it) && it.length() > 0L }
+                        val savedCount = saveFilesToMediaStore(mediaFiles, item.platform)
+                        if (savedCount > 0) {
+                            val hasVideo = mediaFiles.any { MediaStoreHelper.isVideoFile(it) }
+                            val kind = if (hasVideo) "file" else "foto"
+                            DownloadStateHolder.updateItem(item.id) {
+                                it.copy(
+                                    status = QueueStatus.DONE,
+                                    progress = 100,
+                                    savedFiles = savedCount,
+                                    detail = "Tersimpan $savedCount $kind (tanpa login)"
+                                )
+                            }
+                            DownloadStateHolder.notifyMediaChanged()
+                            return
+                        }
+                    }
+
+                    if (outcome.isPhotoFallbackNeeded || outcome.errorMessage.isNullOrBlank()) {
+                        DownloadStateHolder.setRunning(true, header, "Mencoba mode foto/carousel…", 0)
+                        updateNotification(header, "Mencoba mode foto/carousel…", 0, indeterminate = true)
+                        val fallbackCount = tryDownloadImagesFallback(item, jobDir)
+                        if (fallbackCount > 0) {
+                            val mediaFiles = jobDir.listFiles().orEmpty()
+                                .filter { it.isFile && MediaStoreHelper.isMediaFile(it) && it.length() > 0L }
+                            val savedCount = saveFilesToMediaStore(mediaFiles, item.platform)
+                            if (savedCount > 0) {
+                                DownloadStateHolder.updateItem(item.id) {
+                                    it.copy(
+                                        status = QueueStatus.DONE,
+                                        progress = 100,
+                                        savedFiles = savedCount,
+                                        detail = "Tersimpan $savedCount foto"
+                                    )
+                                }
+                                DownloadStateHolder.notifyMediaChanged()
+                                return
+                            }
+                        }
+                    }
+                    lastError = outcome.errorMessage ?: "Tidak ada media yang berhasil diunduh."
                 } else if (outcome.isPhotoFallbackNeeded || outcome.errorMessage.isNullOrBlank()) {
                     DownloadStateHolder.setRunning(true, header, "Mencoba mode foto/carousel…", 0)
                     updateNotification(header, "Mencoba mode foto/carousel…", 0, indeterminate = true)
@@ -366,6 +415,379 @@ class DownloadService : Service() {
         }
     }
 
+    // =====================================================================
+    // Fallback Instagram Tanpa Login / Tanpa Cookie Akun
+    // 1) Embed captioned / embed  2) OpenGraph preview  3) Guest GraphQL
+    // =====================================================================
+
+    private fun tryInstagramCookielessFallback(item: QueueItem, jobDir: File): Int {
+        val shortcode = extractInstagramShortcode(item.url) ?: return 0
+        val foundVideos = linkedSetOf<String>()
+        val foundImages = linkedSetOf<String>()
+        var guestCookieHeader: String? = null
+
+        // Jalur 1: halaman embed Instagram
+        val embedUrls = listOf(
+            "https://www.instagram.com/reel/$shortcode/embed/captioned/",
+            "https://www.instagram.com/p/$shortcode/embed/captioned/",
+            "https://www.instagram.com/p/$shortcode/embed/"
+        )
+        for (embedUrl in embedUrls) {
+            if (cancelAllRequested || skipCurrentRequested) return 0
+            val html = httpGetText(
+                urlStr = embedUrl,
+                userAgent = DESKTOP_UA,
+                referer = "https://www.instagram.com/"
+            ) ?: continue
+            foundVideos.addAll(extractVideoUrlsFromHtml(html))
+            foundImages.addAll(extractImageUrlsFromHtml(html))
+            if (foundVideos.isNotEmpty()) break
+        }
+
+        // Jalur 2: meta og:video via UA preview
+        if (foundVideos.isEmpty() && !cancelAllRequested && !skipCurrentRequested) {
+            val previewHtml = httpGetText(
+                urlStr = "https://www.instagram.com/p/$shortcode/",
+                userAgent = PREVIEW_UA,
+                referer = "https://www.instagram.com/"
+            )
+            if (!previewHtml.isNullOrBlank()) {
+                foundVideos.addAll(extractVideoUrlsFromHtml(previewHtml))
+            }
+        }
+
+        // Jalur 3: sesi tamu (guest csrftoken) + GraphQL publik
+        if (foundVideos.isEmpty() && !cancelAllRequested && !skipCurrentRequested) {
+            val guestCookies = fetchInstagramGuestCookies(shortcode)
+            if (guestCookies.isNotEmpty()) {
+                guestCookieHeader = guestCookies.entries.joinToString("; ") { "${it.key}=${it.value}" }
+                val (gqlVideos, gqlImages) = tryInstagramGraphQl(shortcode, guestCookies)
+                foundVideos.addAll(gqlVideos)
+                foundImages.addAll(gqlImages)
+            }
+        }
+
+        // Prioritaskan mengunduh video terlebih dahulu
+        var saved = 0
+        foundVideos.forEachIndexed { idx, videoUrl ->
+            if (cancelAllRequested || skipCurrentRequested) return saved
+            val num = (idx + 1).toString().padStart(2, '0')
+            val dest = File(jobDir, "IG_${shortcode}_$num.mp4")
+            val ok = downloadBinary(
+                urlStr = videoUrl,
+                target = dest,
+                cookiesFile = null,
+                referer = "https://www.instagram.com/",
+                extraCookieHeader = guestCookieHeader
+            )
+            if (ok && dest.length() > 10_000L) {
+                saved++
+            } else {
+                runCatching { dest.delete() }
+            }
+        }
+        if (saved > 0) return saved
+
+        // Jika tidak ada video, simpan foto (carousel / postingan foto)
+        foundImages.forEachIndexed { idx, imgUrl ->
+            if (cancelAllRequested || skipCurrentRequested) return saved
+            val ext = guessImageExt(imgUrl)
+            val num = (idx + 1).toString().padStart(2, '0')
+            val dest = File(jobDir, "IG_${shortcode}_img_$num.$ext")
+            val ok = downloadBinary(
+                urlStr = imgUrl,
+                target = dest,
+                cookiesFile = null,
+                referer = "https://www.instagram.com/",
+                extraCookieHeader = guestCookieHeader
+            )
+            if (ok && dest.length() > 5_000L) {
+                saved++
+            } else {
+                runCatching { dest.delete() }
+            }
+        }
+        return saved
+    }
+
+    private fun extractInstagramShortcode(url: String): String? {
+        val regex = Regex(
+            "instagram\\.com/(?:[^/]+/)?(?:reel|reels|p|tv)/([A-Za-z0-9_-]+)",
+            RegexOption.IGNORE_CASE
+        )
+        return regex.find(url)?.groupValues?.getOrNull(1)?.takeIf { it.isNotBlank() }
+    }
+
+    private fun extractVideoUrlsFromHtml(html: String): List<String> {
+        val searchable = html.replace("\\\\\"", "\"").replace("\\\"", "\"")
+        val urls = linkedSetOf<String>()
+        val patterns = listOf(
+            Regex("\"video_url\"\\s*:\\s*\"([^\"]+)\""),
+            Regex("\"playback_url\"\\s*:\\s*\"([^\"]+)\""),
+            Regex("<video[^>]+src=[\"']([^\"']+)[\"']", RegexOption.IGNORE_CASE),
+            Regex("<meta[^>]+property=[\"']og:video(?::secure_url)?[\"'][^>]+content=[\"']([^\"']+)[\"']", RegexOption.IGNORE_CASE),
+            Regex("<meta[^>]+content=[\"']([^\"']+)[\"'][^>]+property=[\"']og:video(?::secure_url)?[\"']", RegexOption.IGNORE_CASE)
+        )
+        patterns.forEach { regex ->
+            regex.findAll(searchable).forEach { match ->
+                val cleaned = unescapeMediaUrl(match.groupValues.getOrNull(1).orEmpty())
+                if (cleaned.startsWith("http") && !cleaned.contains("blob:", ignoreCase = true)) {
+                    urls.add(cleaned)
+                }
+            }
+        }
+        return urls.toList()
+    }
+
+    private fun extractImageUrlsFromHtml(html: String): List<String> {
+        val searchable = html.replace("\\\\\"", "\"").replace("\\\"", "\"")
+        val urls = linkedSetOf<String>()
+
+        val displayRegex = Regex("\"display_url\"\\s*:\\s*\"([^\"]+)\"")
+        displayRegex.findAll(searchable).forEach { match ->
+            val cleaned = unescapeMediaUrl(match.groupValues.getOrNull(1).orEmpty())
+            if (cleaned.startsWith("http") && !cleaned.contains("/s150x150/")) {
+                urls.add(cleaned)
+            }
+        }
+
+        val imgTagRegex = Regex("<img[^>]*EmbeddedMediaImage[^>]*>", RegexOption.IGNORE_CASE)
+        val srcRegex = Regex("src=[\"']([^\"']+)[\"']", RegexOption.IGNORE_CASE)
+        imgTagRegex.findAll(searchable).forEach { tagMatch ->
+            val src = srcRegex.find(tagMatch.value)?.groupValues?.getOrNull(1).orEmpty()
+            val cleaned = unescapeMediaUrl(src)
+            if (cleaned.startsWith("http") && !cleaned.contains("/s150x150/")) {
+                urls.add(cleaned)
+            }
+        }
+        return urls.toList()
+    }
+
+    private fun unescapeMediaUrl(raw: String): String {
+        return raw
+            .replace("\\\\u0026", "&")
+            .replace("\\u0026", "&")
+            .replace("\\\\u002F", "/")
+            .replace("\\u002F", "/")
+            .replace("\\\\u002f", "/")
+            .replace("\\u002f", "/")
+            .replace("\\\\u003D", "=")
+            .replace("\\u003D", "=")
+            .replace("\\\\u003d", "=")
+            .replace("\\u003d", "=")
+            .replace("\\\\u0025", "%")
+            .replace("\\u0025", "%")
+            .replace("\\\\/", "/")
+            .replace("\\/", "/")
+            .replace("&amp;", "&")
+            .replace("&#x26;", "&")
+            .replace("&#038;", "&")
+            .trim()
+    }
+
+    private fun fetchInstagramGuestCookies(shortcode: String): Map<String, String> {
+        val cookies = linkedMapOf<String, String>()
+        val targets = listOf(
+            "https://www.instagram.com/reel/$shortcode/",
+            "https://www.instagram.com/"
+        )
+        for (target in targets) {
+            if (cancelAllRequested || skipCurrentRequested) break
+            var conn: HttpURLConnection? = null
+            runCatching {
+                conn = (URL(target).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 15000
+                    readTimeout = 15000
+                    instanceFollowRedirects = true
+                    setRequestProperty("User-Agent", DESKTOP_UA)
+                    setRequestProperty("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
+                    setRequestProperty("Accept-Language", "en-US,en;q=0.9")
+                }
+                activeHttpConn = conn
+                conn!!.responseCode
+                conn!!.headerFields.forEach { (key, values) ->
+                    if (key != null && key.equals("Set-Cookie", ignoreCase = true)) {
+                        values.forEach { cookieLine ->
+                            val pair = cookieLine.substringBefore(';').trim()
+                            val eq = pair.indexOf('=')
+                            if (eq > 0) {
+                                val name = pair.substring(0, eq).trim()
+                                val value = pair.substring(eq + 1).trim()
+                                if (name.isNotEmpty() && value.isNotEmpty()) {
+                                    cookies[name] = value
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            runCatching { conn?.disconnect() }
+            activeHttpConn = null
+            if (cookies.containsKey("csrftoken")) break
+        }
+        return cookies
+    }
+
+    private fun tryInstagramGraphQl(
+        shortcode: String,
+        guestCookies: Map<String, String>
+    ): Pair<List<String>, List<String>> {
+        val csrfToken = guestCookies["csrftoken"] ?: return emptyList<String>() to emptyList<String>()
+        val cookieHeader = guestCookies.entries.joinToString("; ") { "${it.key}=${it.value}" }
+        val videos = linkedSetOf<String>()
+        val images = linkedSetOf<String>()
+
+        val variables = JSONObject().apply {
+            put("shortcode", shortcode)
+            put("fetch_tagged_user_count", JSONObject.NULL)
+            put("hoisted_comment_id", JSONObject.NULL)
+            put("hoisted_reply_id", JSONObject.NULL)
+        }.toString()
+
+        val docIds = listOf("8845758582119845", "10015901848480474")
+        val headers = mapOf(
+            "User-Agent" to DESKTOP_UA,
+            "Accept" to "*/*",
+            "Accept-Language" to "en-US,en;q=0.9",
+            "Content-Type" to "application/x-www-form-urlencoded",
+            "X-IG-App-ID" to "936619743392459",
+            "X-CSRFToken" to csrfToken,
+            "X-ASBD-ID" to "129477",
+            "X-Requested-With" to "XMLHttpRequest",
+            "Origin" to "https://www.instagram.com",
+            "Referer" to "https://www.instagram.com/reel/$shortcode/",
+            "Cookie" to cookieHeader
+        )
+
+        for (docId in docIds) {
+            if (cancelAllRequested || skipCurrentRequested) break
+            val body = "variables=${URLEncoder.encode(variables, "UTF-8")}&doc_id=$docId"
+            val resp = httpPostFormText("https://www.instagram.com/graphql/query", body, headers)
+                ?: continue
+            runCatching {
+                val data = JSONObject(resp).optJSONObject("data") ?: return@runCatching
+                val media = data.optJSONObject("xdt_shortcode_media")
+                    ?: data.optJSONObject("shortcode_media")
+                    ?: return@runCatching
+                extractMediaFromGraphNode(media, videos, images)
+            }
+            if (videos.isNotEmpty() || images.isNotEmpty()) break
+        }
+        return videos.toList() to images.toList()
+    }
+
+    private fun extractMediaFromGraphNode(
+        node: JSONObject,
+        videos: MutableSet<String>,
+        images: MutableSet<String>
+    ) {
+        val sidecarEdges = node.optJSONObject("edge_sidecar_to_children")?.optJSONArray("edges")
+        if (sidecarEdges != null && sidecarEdges.length() > 0) {
+            for (i in 0 until sidecarEdges.length()) {
+                val child = sidecarEdges.optJSONObject(i)?.optJSONObject("node") ?: continue
+                extractSingleGraphItem(child, videos, images)
+            }
+            return
+        }
+        extractSingleGraphItem(node, videos, images)
+    }
+
+    private fun extractSingleGraphItem(
+        item: JSONObject,
+        videos: MutableSet<String>,
+        images: MutableSet<String>
+    ) {
+        val isVideo = item.optBoolean("is_video", false)
+        val videoUrl = item.optString("video_url")
+        if (videoUrl.startsWith("http")) {
+            videos.add(unescapeMediaUrl(videoUrl))
+            return
+        }
+        val videoVersions = item.optJSONArray("video_versions")
+        if (videoVersions != null && videoVersions.length() > 0) {
+            var bestUrl: String? = null
+            var bestArea = -1L
+            for (i in 0 until videoVersions.length()) {
+                val v = videoVersions.optJSONObject(i) ?: continue
+                val u = v.optString("url")
+                if (!u.startsWith("http")) continue
+                val area = v.optLong("width", 0L) * v.optLong("height", 0L)
+                if (area >= bestArea) {
+                    bestArea = area
+                    bestUrl = u
+                }
+            }
+            if (bestUrl != null) {
+                videos.add(unescapeMediaUrl(bestUrl))
+                return
+            }
+        }
+        if (!isVideo) {
+            val displayUrl = item.optString("display_url")
+            if (displayUrl.startsWith("http")) {
+                images.add(unescapeMediaUrl(displayUrl))
+            }
+        }
+    }
+
+    private fun httpGetText(
+        urlStr: String,
+        userAgent: String,
+        referer: String? = null,
+        cookieHeader: String? = null
+    ): String? {
+        var conn: HttpURLConnection? = null
+        return runCatching {
+            conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 15000
+                readTimeout = 20000
+                instanceFollowRedirects = true
+                setRequestProperty("User-Agent", userAgent)
+                setRequestProperty("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
+                setRequestProperty("Accept-Language", "en-US,en;q=0.9")
+                referer?.let { setRequestProperty("Referer", it) }
+                cookieHeader?.let { setRequestProperty("Cookie", it) }
+            }
+            activeHttpConn = conn
+            if (conn!!.responseCode in 200..299) {
+                conn!!.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            } else {
+                null
+            }
+        }.getOrNull().also {
+            runCatching { conn?.disconnect() }
+            activeHttpConn = null
+        }
+    }
+
+    private fun httpPostFormText(
+        urlStr: String,
+        formBody: String,
+        headers: Map<String, String>
+    ): String? {
+        var conn: HttpURLConnection? = null
+        return runCatching {
+            conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                doOutput = true
+                connectTimeout = 15000
+                readTimeout = 20000
+                instanceFollowRedirects = true
+                headers.forEach { (k, v) -> setRequestProperty(k, v) }
+            }
+            activeHttpConn = conn
+            conn!!.outputStream.use { it.write(formBody.toByteArray(Charsets.UTF_8)) }
+            if (conn!!.responseCode in 200..299) {
+                conn!!.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            } else {
+                null
+            }
+        }.getOrNull().also {
+            runCatching { conn?.disconnect() }
+            activeHttpConn = null
+        }
+    }
+
     private fun tryDownloadImagesFallback(item: QueueItem, jobDir: File): Int {
         val processId = "meta_${item.id}_${System.currentTimeMillis()}"
         currentProcessId = processId
@@ -452,21 +874,32 @@ class DownloadService : Service() {
         }
     }
 
-    private fun downloadBinary(urlStr: String, target: File, cookiesFile: File?): Boolean {
+    private fun downloadBinary(
+        urlStr: String,
+        target: File,
+        cookiesFile: File?,
+        referer: String? = null,
+        extraCookieHeader: String? = null
+    ): Boolean {
         return runCatching {
             val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 20000
                 readTimeout = 25000
                 instanceFollowRedirects = true
-                setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/126.0 Mobile Safari/537.36")
-                cookiesFile?.let { file ->
-                    AppPrefs.buildCookieHeaderForUrl(file, urlStr)?.let { header ->
+                setRequestProperty("User-Agent", DESKTOP_UA)
+                referer?.let { setRequestProperty("Referer", it) }
+                if (cookiesFile != null) {
+                    AppPrefs.buildCookieHeaderForUrl(cookiesFile, urlStr)?.let { header ->
                         setRequestProperty("Cookie", header)
                     }
+                } else if (!extraCookieHeader.isNullOrBlank()) {
+                    setRequestProperty("Cookie", extraCookieHeader)
                 }
             }
             activeHttpConn = conn
-            if (conn.responseCode in 200..299) {
+            if (conn.responseCode in 200..299 &&
+                !conn.contentType.orEmpty().contains("text/html", ignoreCase = true)
+            ) {
                 conn.inputStream.use { input ->
                     target.outputStream().use { out -> input.copyTo(out) }
                 }
@@ -556,6 +989,11 @@ class DownloadService : Service() {
         private const val ACTION_START = "com.downloaderfree.local.action.START"
         private const val ACTION_SKIP = "com.downloaderfree.local.action.SKIP"
         private const val ACTION_CANCEL = "com.downloaderfree.local.action.CANCEL"
+
+        private const val DESKTOP_UA =
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+        private const val PREVIEW_UA =
+            "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)"
 
         fun startOrResume(context: Context) {
             val intent = Intent(context, DownloadService::class.java).apply {
